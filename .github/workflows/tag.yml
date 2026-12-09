@@ -1,0 +1,72 @@
+name: Tag a release
+
+# Tags esp32/main as esp32-YYYY.MM.DD once "Build and test in EVerest" passed on a push to it (a merged sync or patch
+# change), after the patch check. Only when the libraries or patches/ changed since the last tag: CI or README changes
+# get no release. A second release on the same day gets a suffix (esp32-YYYY.MM.DD.2).
+on:
+  workflow_run:
+    workflows: [Build and test in EVerest]
+    types: [completed]
+    branches: [esp32/main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tag
+  cancel-in-progress: false
+
+jobs:
+  tag:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' && github.event.workflow_run.conclusion == 'success')
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || 'esp32/main' }}
+          fetch-depth: 0
+
+      - name: Patch check
+        run: |
+          git fetch --no-tags origin upstream:upstream
+          .github/sync/patches.sh verify upstream HEAD
+
+      - name: Tag
+        run: |
+          git fetch -q --tags origin
+          head=$(git rev-parse HEAD)
+
+          if [ -n "$(git tag --points-at "$head" 'esp32-*')" ]; then
+            echo "Already tagged: $(git tag --points-at "$head" 'esp32-*')"
+            exit 0
+          fi
+
+          last=$(git describe --tags --abbrev=0 --match 'esp32-*' "$head" 2>/dev/null || true)
+          if [ -n "$last" ] && git diff --quiet "$last" "$head" -- cbv2g iso15118 slac util patches; then
+            echo "No library or patch change since $last: no release."
+            exit 0
+          fi
+
+          tag="esp32-$(date -u +%Y.%m.%d)"
+          n=2
+          while git rev-parse -q --verify "refs/tags/$tag" >/dev/null; do
+            tag="esp32-$(date -u +%Y.%m.%d).$n"
+            n=$((n + 1))
+          done
+
+          everest=$(sed -n 's/^everest *//p' .github/sync/upstream.conf)
+          patches=$(ls patches/*.patch 2>/dev/null | sed 's|.*/\([0-9]*\)-.*|\1|' | sort)
+          if [ -z "$patches" ]; then
+            message="EVerest main ${everest:0:9}, no patches"
+          else
+            message="EVerest main ${everest:0:9} + patches $(echo "$patches" | head -1)-$(echo "$patches" | tail -1)"
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git tag -a "$tag" "$head" -m "$message"
+          git push origin "refs/tags/$tag"
+          echo "Tagged $tag: $message" >>"$GITHUB_STEP_SUMMARY"

@@ -23,7 +23,7 @@ pull request.
 |---|---|
 | `upstream` | EVerest main, reduced to the four libraries and `LICENSE`. Generated, never edited by hand. |
 | `esp32/main` (default) | `upstream` with the patches applied, this README and the CI. |
-| `esp32-YYYY.MM.DD` | Releases of `esp32/main`. Pin these. |
+| `esp32-YYYY.MM.DD` | Releases of `esp32/main`, tagged by CI. Pin these. |
 | `libiso15118-v0.9.1`, `libcbv2g-v0.3.2`, `libslac-v0.3.1` | The standalone releases EVerest integrated. |
 
 ## Patches
@@ -108,8 +108,10 @@ git log --follow -M10% -- slac/src/fsm/evse/context.cpp
    request with the list of upstream commits, or updates the open one. When a patch no longer applies, or is in
    EVerest now, the pull request names it and gives the steps to finish the sync. An open sync pull request that people
    already committed to is left as it is, with a comment.
-3. A person reviews and merges it with "Create a merge commit", then tags a release. Squash or rebase merging would
-   drop `upstream` as a parent, and with it the EVerest history.
+3. A person reviews and merges it with "Create a merge commit". Squash or rebase merging would drop `upstream` as a
+   parent, and with it the EVerest history.
+4. Once the build and test pass on `esp32/main`, [`tag.yml`](.github/workflows/tag.yml) tags it `esp32-YYYY.MM.DD`
+   ("EVerest main <commit> + patches 0001-000N"), if the libraries or the patches changed since the last tag.
 
 It stops for a person when EVerest moves another folder into the four libraries
 ([`trace_paths.py`](.github/sync/trace_paths.py) finds new history sources), because updating

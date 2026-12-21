@@ -1,3 +1,6 @@
+![Co-funded by the European Union · Government of Romania · PoCIDIF](.github/assets/funding-light.png#gh-light-mode-only)
+![Co-funded by the European Union · Government of Romania · PoCIDIF](.github/assets/funding-dark.png#gh-dark-mode-only)
+
 # EVerest-libiso15118
 
 The ISO 15118 libraries of [EVerest](https://github.com/EVerest/EVerest), on their own, with their full history:
@@ -140,6 +143,13 @@ commit `upstream` was built from (`everest` in [`upstream.conf`](.github/sync/up
 replaces its four libraries with this repo's, and builds and tests them in EVerest's CI build kit with
 `EVEREST_ENABLE_COMPILE_WARNINGS=ON` ([`build_test.sh`](.github/sync/build_test.sh)). A patch that applies but no longer
 fits EVerest fails here. ccache is kept between runs.
+
+## Project name
+
+„Dezvoltarea unei soluții digitale de management, autentificare și plată interoperabilă pentru stațiile de încărcare
+pentru Vehicule Electrice”, PCIDIF/155/PCIDIF_P1/OP1/RSO1.1/PCIDIF_A1. Sprijin pentru întreprinderi nou înființate
+inovatoare în cadrul Acțiunii 1.1 Măsura 1.1.1 Componenta 1-LDR, cod SMIS 2021+ 336957, contract de finanțare nr
+390089/11.11.2025
 
 ## License
 

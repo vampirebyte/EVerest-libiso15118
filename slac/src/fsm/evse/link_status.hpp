@@ -36,25 +36,29 @@ struct LumissilLinkStatus {
     }
 };
 
+// A Qualcomm modem keeps its vendor LINK_STATUS flag set while it runs its logical network alone, so
+// the flag neither ends WaitForLink after TT_match_join ([V2G3-A09-104]) nor reports a loss in
+// Matched ([V2G3-M07-03]). The link counts as up while the modem lists another station in its AVLN
+// (HomePlug AV CM_NW_STATS).
 struct QualcommLinkStatus {
     static constexpr char const* name = "Qualcomm";
 
     static bool is_link_status_message(Event const& e) {
         return e.is(EventId::message) and
-               e.payload->get_mmtype() == (defs::qualcomm::MMTYPE_LINK_STATUS | defs::MMTYPE_MODE_CNF);
+               e.payload->get_mmtype() == (defs::MMTYPE_CM_NW_STATS | defs::MMTYPE_MODE_CNF);
     }
     static bool linked(Event const& e) {
-        auto const msg = e.payload->payload_as<messages::qualcomm::link_status_cnf>();
-        return msg.has_value() and msg->link_status == defs::D_LINK_STATUS_LINKED;
+        auto const msg = e.payload->payload_as<messages::cm_nw_stats_cnf>();
+        return msg.has_value() and msg->num_stas > 0;
     }
     static bool not_linked(Event const& e) {
-        auto const msg = e.payload->payload_as<messages::qualcomm::link_status_cnf>();
-        return msg.has_value() and msg->link_status != defs::D_LINK_STATUS_LINKED;
+        auto const msg = e.payload->payload_as<messages::cm_nw_stats_cnf>();
+        return msg.has_value() and msg->num_stas == 0;
     }
     static void request(fsm::evse::Context& ctx) {
-        messages::qualcomm::link_status_req link_status_req{};
-        if (not ctx.send_slac_message(ctx.slac_config.plc_peer_mac, link_status_req)) {
-            ctx.log_warn("Failed to send LINK_STATUS.REQ to SLAC peer");
+        messages::cm_nw_stats_req req{};
+        if (not ctx.send_slac_message(ctx.slac_config.plc_peer_mac, req)) {
+            ctx.log_warn("Failed to send CM_NW_STATS.REQ to SLAC peer");
         }
     }
 };

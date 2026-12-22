@@ -108,9 +108,10 @@ git log --follow -M10% -- slac/src/fsm/evse/context.cpp
    from this repo's tags (`libiso15118-v0.9.1`, ...) and gives the same hashes.
 2. Applies the patches onto it and commits the result on the branch `sync/everest-main` made from `esp32/main`, with
    `upstream` as second parent, so `esp32/main` keeps the whole history. It runs the patch check and opens a pull
-   request with the list of upstream commits, or updates the open one. When a patch no longer applies, or is in
-   EVerest now, the pull request names it and gives the steps to finish the sync. An open sync pull request that people
-   already committed to is left as it is, with a comment.
+   request with the list of upstream commits, or updates the open one. An open sync pull request that people already
+   committed to is left as it is, with a comment. When a patch no longer applies, or is in EVerest now, there is
+   nothing to open a pull request for: the workflow pushes `upstream` and the branch (equal to `esp32/main`) and posts
+   the patch and the steps to finish the sync to the issue "Sync needs attention".
 3. A person reviews and merges it with "Create a merge commit". Squash or rebase merging would drop `upstream` as a
    parent, and with it the EVerest history.
 4. Once the build and test pass on `esp32/main`, [`tag.yml`](.github/workflows/tag.yml) tags it `esp32-YYYY.MM.DD`
@@ -126,8 +127,12 @@ branches `upstream` and `esp32/main`.
 Pull requests the workflow opens start no workflows by themselves (a GitHub rule for its token), so it starts
 `verify.yml` and `build.yml` for the sync branch itself; their results show as the pull request's checks.
 
-A sync that stops without a pull request (new history sources, not a fast-forward, an error) opens the issue "Sync
-needs attention"; the next sync that gets through closes it.
+A sync that stops without a pull request (a patch to update, new history sources, not a fast-forward, an error)
+opens the issue "Sync needs attention", or comments on the open one; the next sync that gets through closes it. A week
+without EVerest changes ends as "up to date", with no pull request and no issue.
+
+The patch check and the tag check compare `esp32/main` with the `upstream` commit it was built on (their merge base),
+so a newer `upstream` waiting for its sync does not fail them.
 
 GitHub disables scheduled workflows in a public repository after 60 days without activity. If EVerest leaves the four
 libraries alone that long, the Monday sync stops quietly: re-enable it under Actions → "Sync with EVerest main" →

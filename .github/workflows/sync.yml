@@ -42,8 +42,48 @@ jobs:
           cat "$RUNNER_TEMP/sources/sync.env" >>"$GITHUB_OUTPUT"
           exit $code
 
+      - name: Up to date
+        if: steps.sync.outputs.status == 'up-to-date'
+        run: echo "Up to date with EVerest main, nothing to sync." >>"$GITHUB_STEP_SUMMARY"
+
+      # A patch that no longer applies, or that is in EVerest now, leaves the sync branch equal to esp32/main: there is
+      # nothing to open a pull request for. Push upstream and the branch for the steps in sync-pr.md, and post those
+      # steps to the "Sync needs attention" issue instead.
+      - name: Report a patch that needs a person
+        if: contains(fromJSON('["patch-conflict", "patch-upstream"]'), steps.sync.outputs.status)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ steps.sync.outputs.branch }}
+          STATUS: ${{ steps.sync.outputs.status }}
+          EVEREST: ${{ steps.sync.outputs.everest }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          git push origin upstream
+          # A sync branch people already committed to (resolving the last report) is theirs: leave it.
+          remote=$(git ls-remote origin "refs/heads/$BRANCH" | cut -f1)
+          people=""
+          if [ -n "$remote" ]; then
+            git fetch -q origin "$BRANCH"
+            people=$(git log --first-parent --format='%ae' origin/esp32/main..FETCH_HEAD | grep -v 'github-actions\[bot\]' || true)
+          fi
+          [ -n "$people" ] || git push --force-with-lease="refs/heads/$BRANCH:$remote" origin "HEAD:refs/heads/$BRANCH"
+          title="Sync needs attention"
+          body="$RUNNER_TEMP/sources/issue.md"
+          {
+            echo "The sync of $(date -u +%Y-%m-%d) with EVerest main \`${EVEREST:0:9}\` stopped with status \`$STATUS\`: $RUN_URL"
+            echo
+            cat "$RUNNER_TEMP/sources/sync-pr.md"
+          } >"$body"
+          issue=$(gh issue list --state open --search "\"$title\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body-file "$body"
+          else
+            gh issue create --title "$title" --body-file "$body"
+          fi
+          echo "Sync stopped (\`$STATUS\`): steps posted to the issue \"$title\"." >>"$GITHUB_STEP_SUMMARY"
+
       - name: Push upstream and open or update the pull request
-        if: contains(fromJSON('["synced", "patch-conflict", "patch-upstream", "verify-failed"]'), steps.sync.outputs.status)
+        if: contains(fromJSON('["synced", "verify-failed"]'), steps.sync.outputs.status)
         env:
           GH_TOKEN: ${{ github.token }}
           BRANCH: ${{ steps.sync.outputs.branch }}
@@ -97,7 +137,7 @@ jobs:
           fi
 
       - name: Close the report once a sync gets through
-        if: success()
+        if: success() && contains(fromJSON('["synced", "up-to-date"]'), steps.sync.outputs.status)
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

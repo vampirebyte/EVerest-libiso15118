@@ -1,6 +1,7 @@
 name: Patch check
 
-# esp32/main must be exactly `upstream` (EVerest main) plus the patches in patches/.
+# esp32/main must be exactly `upstream` (EVerest main) plus the patches in patches/. The base is the `upstream` commit
+# HEAD was built on (their merge base), so a newer `upstream` that is not merged yet does not fail this check.
 on:
   pull_request:
     branches: [esp32/main]
@@ -19,4 +20,4 @@ jobs:
         with:
           fetch-depth: 0
       - run: git fetch --no-tags origin upstream:upstream
-      - run: .github/sync/patches.sh verify upstream HEAD
+      - run: .github/sync/patches.sh verify "$(git merge-base upstream HEAD)" HEAD

@@ -32,7 +32,7 @@ jobs:
       - name: Patch check
         run: |
           git fetch --no-tags origin upstream:upstream
-          .github/sync/patches.sh verify upstream HEAD
+          .github/sync/patches.sh verify "$(git merge-base upstream HEAD)" HEAD
 
       - name: Tag
         run: |
